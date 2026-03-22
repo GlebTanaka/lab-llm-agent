@@ -16,31 +16,38 @@ MODEL = "claude-sonnet-4-6"
 client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
 
 
-def chat(messages: list[dict], system: str = "") -> str:
+def chat(messages: list[dict], system: str = "", tools: list[dict] = []):
     """
-    Send a list of messages to the LLM and return the response text.
+    Send a list of messages to the LLM and return the raw response.
 
     Args:
         messages: conversation history in Anthropic format
                   [{"role": "user", "content": "..."}, ...]
         system:   optional system prompt
+        tools:    optional list of tool definitions (Anthropic tool schema)
 
     Returns:
-        The assistant's reply as a plain string.
+        The raw API response object. Check response.stop_reason to know
+        whether the LLM replied with text ("end_turn") or wants to call
+        a tool ("tool_use").
     """
-    response = client.messages.create(
+    kwargs = dict(
         model=MODEL,
         max_tokens=4096,
         system=system,
         messages=messages,
     )
-    return response.content[0].text
+    if tools:
+        kwargs["tools"] = tools
+
+    return client.messages.create(**kwargs)
 
 
 if __name__ == "__main__":
     # Quick smoke test — make sure the API key and connection work
-    reply = chat(
+    response = chat(
         messages=[{"role": "user", "content": "Say hello in one sentence."}],
         system="You are a helpful assistant.",
     )
-    print(reply)
+    print(response.stop_reason)
+    print(response.content[0].text)
